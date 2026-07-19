@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEET Daily Timetable</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap');
+
+  :root{
+    --study:#2E7D5B;
+    --coaching:#C6631F;
+    --rest:#8A8D93;
+    --sleep:#5B57B8;
+    --now:#0A66C2;
+    --ink:#181A1E;
+    --muted:#767A82;
+    --paper:#FFFFFF;
+    --bg:#F0F1F4;
+    --line:#E7E8EC;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+
+  body{
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:28px 14px 60px;
+  }
+
+  .page{
+    width:100%;
+    max-width:640px;
+  }
+
+  /* Header sits outside the card — plain, no blur, no tricks */
+  .top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    margin-bottom:16px;
+    padding:0 4px;
+  }
+  .eyebrow{
+    font-size:10.5px;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color:var(--muted);
+    font-weight:600;
+    margin-bottom:4px;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-size:26px;
+    font-weight:700;
+    letter-spacing:-0.01em;
+    color:var(--ink);
+  }
+  .clock{
+    font-size:13px;
+    font-weight:700;
+    color:var(--now);
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+    background:rgba(10,102,194,0.09);
+    padding:5px 12px;
+    border-radius:20px;
+  }
+
+  /* Live status — its own compact card, always visible above the fold */
+  .status-card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:14px 16px;
+    margin-bottom:14px;
+    font-size:13.5px;
+    color:var(--muted);
+    box-shadow:0 1px 2px rgba(20,24,32,0.04);
+  }
+  .status-card b{color:var(--ink); font-weight:700;}
+  .status-card .now-word{color:var(--now); font-weight:700;}
+
+  /* Main timetable card — solid, no backdrop-filter (avoids mobile blur-clip bug) */
+  .sheet{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:22px 22px 18px;
+    box-shadow:0 1px 3px rgba(20,24,32,0.05), 0 12px 28px rgba(20,24,32,0.06);
+  }
+
+  .timeline{
+    position:relative;
+    padding-left:62px;
+  }
+
+  .spine{
+    position:absolute;
+    left:42px;
+    top:4px;
+    bottom:4px;
+    width:2px;
+    background:var(--line);
+    border-radius:2px;
+  }
+  .spine-progress{
+    position:absolute;
+    left:42px;
+    top:4px;
+    width:2px;
+    height:0px;
+    background:var(--now);
+    border-radius:2px;
+    transition:height 0.6s ease;
+  }
+
+  .row{
+    position:relative;
+    padding:12px 0;
+    border-bottom:1px solid var(--line);
+    transition:opacity 0.35s ease;
+  }
+  .row:last-child{border-bottom:none;}
+
+  .row.done{opacity:0.38;}
+
+  .row-time{
+    position:absolute;
+    left:-62px;
+    top:12px;
+    width:40px;
+    text-align:right;
+    font-size:12px;
+    font-weight:600;
+    color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .row.active .row-time{color:var(--now); font-weight:700;}
+
+  .dot{
+    position:absolute;
+    left:-20px;
+    top:17px;
+    width:9px;
+    height:9px;
+    border-radius:50%;
+    background:#D4D6DB;
+    border:2px solid var(--paper);
+  }
+  .row.active .dot{
+    width:13px;
+    height:13px;
+    left:-22px;
+    top:15px;
+    background:var(--now);
+    box-shadow:0 0 0 5px rgba(10,102,194,0.14);
+  }
+
+  .row-line{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+
+  .cat-dot{
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    flex-shrink:0;
+  }
+  .cat-dot.study{background:var(--study);}
+  .cat-dot.coaching{background:var(--coaching);}
+  .cat-dot.rest{background:var(--rest);}
+  .cat-dot.sleep{background:var(--sleep);}
+
+  .row-label{
+    font-size:14px;
+    font-weight:500;
+    color:var(--ink);
+  }
+  .row-sub{
+    font-size:12.5px;
+    color:var(--muted);
+  }
+  .row-cat{
+    font-size:9.5px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--muted);
+    margin-left:auto;
+    white-space:nowrap;
+  }
+
+  .slider{
+    display:none;
+    align-items:center;
+    gap:8px;
+    margin-top:10px;
+  }
+  .row.active .slider{display:flex;}
+
+  .slider-label{
+    font-size:11px;
+    font-weight:600;
+    color:var(--muted);
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  .slider-track{
+    position:relative;
+    flex:1;
+    height:3px;
+    background:var(--line);
+    border-radius:2px;
+  }
+  .slider-fill{
+    position:absolute;
+    left:0; top:0;
+    height:100%;
+    width:0%;
+    background:var(--now);
+    border-radius:2px;
+  }
+  .slider-thumb{
+    position:absolute;
+    top:50%;
+    left:0%;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:var(--now);
+    border:2px solid #fff;
+    box-shadow:0 1px 3px rgba(0,0,0,0.25);
+    transform:translate(-50%,-50%);
+  }
+
+  footer{
+    margin-top:18px;
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    display:flex;
+    justify-content:space-between;
+    font-size:11px;
+    color:var(--muted);
+  }
+  footer b{color:var(--ink);}
+
+  @media (max-width:420px){
+    h1{font-size:22px;}
+    .sheet{padding:18px 16px 14px;}
+    .timeline{padding-left:54px;}
+    .spine{left:36px;}
+    .spine-progress{left:36px;}
+    .row-time{left:-54px; width:34px; font-size:11px;}
+    .dot{left:-14px;}
+    .row.active .dot{left:-16px;}
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+
+    <div class="top">
+      <div>
+        <div class="eyebrow">NEET Prep · Daily Schedule</div>
+        <h1>The Day, Blocked Out</h1>
+      </div>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+
+    <div class="status-card" id="statusLine">Loading…</div>
+
+    <div class="sheet">
+      <div class="timeline" id="timeline">
+        <div class="spine"></div>
+        <div class="spine-progress" id="spineProgress"></div>
+
+        <div class="row" data-start="330" data-end="360" data-cat="sleep">
+          <div class="row-time">5:30</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot sleep"></span>
+            <span class="row-label">Wake, freshen up</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="360" data-end="420" data-cat="study">
+          <div class="row-time">6:00</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot study"></span>
+            <span class="row-label">Subject A</span>
+            <span class="row-sub">block 1</span>
+            <span class="row-cat">1h</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="420" data-end="450" data-cat="rest">
+          <div class="row-time">7:00</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot rest"></span>
+            <span class="row-label">Breakfast, get ready</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="450" data-end="510" data-cat="coaching">
+          <div class="row-time">7:30</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot coaching"></span>
+            <span class="row-label">Leave for coaching</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="510" data-end="780" data-cat="coaching">
+          <div class="row-time">8:30</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot coaching"></span>
+            <span class="row-label">Coaching lectures</span>
+            <span class="row-cat">4h30</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="780" data-end="810" data-cat="rest">
+          <div class="row-time">1:00</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot rest"></span>
+            <span class="row-label">Lunch at coaching centre</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="810" data-end="900" data-cat="coaching">
+          <div class="row-time">1:30</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot coaching"></span>
+            <span class="row-label">Self-study + doubts</span>
+            <span class="row-sub">at coaching</span>
+            <span class="row-cat">1h30</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="900" data-end="930" data-cat="rest">
+          <div class="row-time">3:00</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot rest"></span>
+            <span class="row-label">Travel back + rest</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="930" data-end="960" data-cat="rest">
+          <div class="row-time">3:30</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot rest"></span>
+            <span class="row-label">Snack break</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="960" data-end="1050" data-cat="study">
+          <div class="row-time">4:00</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot study"></span>
+            <span class="row-label">Subject B</span>
+            <span class="row-sub">block 2</span>
+            <span class="row-cat">1h30</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="1050" data-end="1095" data-cat="rest">
+          <div class="row-time">5:30</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot rest"></span>
+            <span class="row-label">Exercise / downtime</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="1095" data-end="1155" data-cat="study">
+          <div class="row-time">6:15</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot study"></span>
+            <span class="row-label">Subject C</span>
+            <span class="row-sub">block 3</span>
+            <span class="row-cat">1h</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="1155" data-end="1245" data-cat="rest">
+          <div class="row-time">7:15</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot rest"></span>
+            <span class="row-label">Dinner, family time</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="1245" data-end="1290" data-cat="study">
+          <div class="row-time">8:45</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot study"></span>
+            <span class="row-label">Subject D</span>
+            <span class="row-sub">weak topics</span>
+            <span class="row-cat">45m</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="1290" data-end="1320" data-cat="rest">
+          <div class="row-time">9:30</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot rest"></span>
+            <span class="row-label">Quick MCQ recap</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+        <div class="row" data-start="1320" data-end="1770" data-cat="sleep">
+          <div class="row-time">10:00</div>
+          <div class="dot"></div>
+          <div class="row-line">
+            <span class="cat-dot sleep"></span>
+            <span class="row-label">Wind down, lights out by 10:30</span>
+          </div>
+          <div class="slider"><span class="slider-label"></span><div class="slider-track"><div class="slider-fill"></div><div class="slider-thumb"></div></div><span class="slider-label"></span></div>
+        </div>
+
+      </div>
+
+      <footer>
+        <span>4 subjects, rotated daily across the 1.5h slots</span>
+        <span><b>7h</b> sleep protected</span>
+      </footer>
+    </div>
+
+  </div>
+
+<script>
+  function getISTMinutes(){
+    const now = new Date();
+    const istString = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12:false });
+    const d = new Date(istString);
+    return d.getHours()*60 + d.getMinutes();
+  }
+  function getISTClockLabel(){
+    const now = new Date();
+    return now.toLocaleTimeString('en-US', { timeZone:'Asia/Kolkata', hour:'numeric', minute:'2-digit', hour12:true });
+  }
+  function minutesToLabel(m){
+    m = ((m % 1440) + 1440) % 1440;
+    let hours = Math.floor(m/60);
+    const mins = m%60;
+    const period = hours>=12 ? 'PM':'AM';
+    let h12 = hours%12;
+    if(h12===0) h12=12;
+    return h12+':'+String(mins).padStart(2,'0')+' '+period;
+  }
+
+  function update(){
+    let mins = getISTMinutes();
+    if (mins < 330) mins += 1440;
+
+    document.getElementById('clock').textContent = getISTClockLabel() + ' IST';
+
+    const rows = document.querySelectorAll('.row');
+    const statusLine = document.getElementById('statusLine');
+    let found = false;
+    let nextRow = null;
+
+    const DAY_START = 330;
+    const DAY_END = 1770;
+    const timelineEl = document.getElementById('timeline');
+    const spineProgress = document.getElementById('spineProgress');
+
+    rows.forEach(row => {
+      const start = parseInt(row.dataset.start, 10);
+      const end = parseInt(row.dataset.end, 10);
+      row.classList.remove('active','done');
+
+      const labels = row.querySelectorAll('.slider-label');
+      const fill = row.querySelector('.slider-fill');
+      const thumb = row.querySelector('.slider-thumb');
+
+      if (mins >= end) {
+        row.classList.add('done');
+      } else if (mins >= start && mins < end) {
+        row.classList.add('active');
+        found = true;
+        const pct = Math.min(100, Math.max(0, ((mins-start)/(end-start))*100));
+        labels[0].textContent = minutesToLabel(start);
+        labels[1].textContent = minutesToLabel(end);
+        fill.style.width = pct.toFixed(1)+'%';
+        thumb.style.left = pct.toFixed(1)+'%';
+
+        const label = row.querySelector('.row-label').textContent;
+        const remaining = end - mins;
+        statusLine.innerHTML = 'Now — <span class="now-word">'+label+'</span> · <b>'+pct.toFixed(0)+'%</b> through, '+remaining+' min left';
+      } else if (!nextRow && mins < start) {
+        nextRow = { row, start };
+      }
+    });
+
+    if (!found) {
+      if (nextRow) {
+        const label = nextRow.row.querySelector('.row-label').textContent;
+        const until = nextRow.start - mins;
+        statusLine.innerHTML = 'Next — <b>'+label+'</b> in '+until+' min';
+      } else {
+        statusLine.textContent = 'Outside scheduled hours';
+      }
+    }
+
+    const overallPct = Math.min(100, Math.max(0, ((mins-DAY_START)/(DAY_END-DAY_START))*100));
+    const totalH = timelineEl.offsetHeight;
+    spineProgress.style.height = Math.max(0, (overallPct/100)*totalH) + 'px';
+  }
+
+  update();
+  setInterval(update, 30000);
+  window.addEventListener('resize', update);
+</script>
+</body>
+</html>
